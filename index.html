@@ -22,6 +22,16 @@ iframe.on{opacity:1}
 .hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,31,42,0) 25%,rgba(11,31,42,.88) 78%)}
 .hero b{position:absolute;right:16px;bottom:30px;color:#FFF;font-size:20px;z-index:1}
 .sk{background:linear-gradient(90deg,#E8EDF1 0%,#F4F6F8 50%,#E8EDF1 100%);background-size:200% 100%;animation:shm 1.2s infinite;border-radius:14px}
+#login{position:absolute;inset:0;max-width:480px;margin:0 auto;background:#F4F6F8;font-family:Assistant,Arial,sans-serif;color:#0B1F2A;display:none;flex-direction:column;overflow:auto;z-index:5}
+#login .box{margin:-18px 14px 20px;background:#FFF;border-radius:20px;padding:18px 16px;box-shadow:0 6px 18px rgba(11,31,42,.1);display:flex;flex-direction:column;gap:12px;position:relative}
+#login label{font-weight:800;font-size:15px}
+#code{height:52px;border-radius:12px;border:1px solid #C5D0D8;font-size:22px;letter-spacing:6px;text-align:center;font-family:inherit}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.who button{min-height:48px;border-radius:12px;border:1px solid #D5DEE4;background:#FFF;font-size:16px;font-weight:700;font-family:inherit;color:#0B1F2A}
+.who button.on{background:#0B1F2A;color:#FFF;border-color:#0B1F2A}
+#go{min-height:52px;border-radius:14px;border:0;background:#0F766E;color:#FFF;font-size:17px;font-weight:800;font-family:inherit}
+#code:placeholder-shown{letter-spacing:0;font-size:17px}
+#err{color:#B91C1C;font-weight:700;font-size:14px;min-height:18px}
 @keyframes shm{0%{background-position:200% 0}100%{background-position:-200% 0}}
 </style>
 </head>
@@ -34,16 +44,43 @@ iframe.on{opacity:1}
     <div class="sk" style="height:18px;width:40%;margin:22px 14px 10px"></div>
     <div class="sk" style="height:170px;margin:0 14px;border-radius:20px"></div>
   </div>
+  <div id="login"><div class="hero"><b>מרכז תפעול</b></div><div class="box">
+    <label for="code">קוד צוות</label><input id="code" type="tel" inputmode="numeric" autocomplete="off" placeholder="4 ספרות">
+    <label>מי אתה?</label><div class="who" id="who"></div>
+    <span id="err"></span><button id="go">כניסה</button>
+    <span style="font-size:13px;color:#8A99A4">צריך לעשות את זה רק פעם אחת בטלפון הזה.</span></div></div>
   <iframe id="app" title="מרכז תפעול" allow="clipboard-write"></iframe>
 </div>
 <script>
   var EXEC = 'https://script.google.com/macros/s/AKfycbzMVvsGtfj6f6omhGyPEm6W4QeXnsc5nHTv5yHwAvn9mPzHdtlnh7-qXBwpvlU_Vo2jsA/exec';
-  // הקישור האישי (?k=..&u=..) נשמר, כדי שגם פתיחה בלי פרמטרים תעבוד
-  var q = location.search;
-  try { if (q && q.indexOf('u=') > -1) localStorage.setItem('opsQ', q); else q = localStorage.getItem('opsQ') || q; } catch (e) {}
+  var USERS = [['1', 'עומר כהן'], ['2', 'עומר סמוחי'], ['3', 'עמרי שמעוני'], ['4', 'עמרי ון'], ['5', 'נריה ונועם'], ['9', 'עדן']];
   var f = document.getElementById('app');
-  f.onload = function () { setTimeout(function () { f.className = 'on'; setTimeout(function () { var sp = document.getElementById('splash'); if (sp) sp.style.display = 'none'; }, 300); }, 700); };
-  f.src = EXEC + q;
+  function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function start(q) {
+    document.getElementById('login').style.display = 'none';
+    f.onload = function () { setTimeout(function () { f.className = 'on'; setTimeout(function () { var sp = document.getElementById('splash'); if (sp) sp.style.display = 'none'; }, 300); }, 700); };
+    f.src = EXEC + q;
+  }
+  // 1. קישור אישי (?k=..&u=..) → נשמר בטלפון. 2. בלי קישור → מה ששמור. 3. אין כלום → כניסה חד-פעמית
+  var q = location.search;
+  if (/[?&]reset=1/.test(q)) { put('opsQ', ''); q = ''; }
+  if (/[?&]k=\d+/.test(q) && /[?&]u=\d+/.test(q)) { put('opsQ', q); start(q); }
+  else if (get('opsQ')) start(get('opsQ'));
+  else {
+    var L = document.getElementById('login'), sel = '';
+    L.style.display = 'flex'; document.getElementById('splash').style.display = 'none';
+    var W = document.getElementById('who');
+    W.innerHTML = USERS.map(function (u) { return '<button data-u="' + u[0] + '">' + u[1] + '</button>'; }).join('');
+    W.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; sel = b.getAttribute('data-u'); [].forEach.call(W.children, function (x) { x.className = x === b ? 'on' : ''; }); };
+    document.getElementById('go').onclick = function () {
+      var c = document.getElementById('code').value.replace(/\D/g, '');
+      if (c.length !== 4) { document.getElementById('err').textContent = 'הקוד הוא 4 ספרות'; return; }
+      if (!sel) { document.getElementById('err').textContent = 'בחרו מי אתם'; return; }
+      var nq = '?k=' + c + '&u=' + sel; put('opsQ', nq);
+      document.getElementById('splash').style.display = 'block'; start(nq);
+    };
+  }
 </script>
 </body>
 </html>
