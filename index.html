@@ -66,6 +66,7 @@ iframe.on{opacity:1}
     var m = e.data || {};
     if (m.ops === 'hello') { try { var c = localStorage.getItem('opsCache'); if (c) e.source.postMessage({ ops: 'cache', c: JSON.parse(c) }, e.origin); } catch (x) {} }
     if (m.ops === 'ready' && window.opsShow) window.opsShow();
+    if (m.ops === 'login' && /^\d$/.test(m.u) && /^\d{4}$/.test(m.k)) { put('opsQ', '?k=' + m.k + '&u=' + m.u); put('opsQapp', m.u); }
     if (m.ops === 'snap' && m.s) { try { localStorage.setItem('opsSnap', JSON.stringify(m.s)); } catch (x) {} }
     if (m.ops === 'save' && m.c) { try { localStorage.setItem('opsCache', JSON.stringify(m.c)); } catch (x) {} }
   });
@@ -96,8 +97,13 @@ iframe.on{opacity:1}
   }
   // 1. קישור אישי (?k=..&u=..) → נשמר בטלפון. 2. בלי קישור → מה ששמור. 3. אין כלום → כניסה חד-פעמית
   var q = location.search;
-  if (/[?&]reset=1/.test(q)) { put('opsQ', ''); put('opsCache', ''); put('opsSnap', ''); q = ''; }
-  if (/[?&]k=\d+/.test(q) && /[?&]u=\d+/.test(q)) { put('opsQ', q); start(q); }
+  if (/[?&]reset=1/.test(q)) { put('opsQ', ''); put('opsQapp', ''); put('opsCache', ''); put('opsSnap', ''); q = ''; }
+  if (/[?&]k=\d+/.test(q) && /[?&]u=\d+/.test(q)) {
+    // אייקון שנשמר עם קישור ישן: אם המשתמש כבר נכנס מחדש עם קוד אישי, משתמשים בקוד החדש
+    var qu = (/[?&]u=(\d+)/.exec(q) || [])[1];
+    if (get('opsQapp') && get('opsQapp') === qu && get('opsQ')) start(get('opsQ'));
+    else { put('opsQ', q); put('opsQapp', ''); start(q); }
+  }
   else if (get('opsQ')) start(get('opsQ'));
   else {
     var L = document.getElementById('login'), sel = '';
