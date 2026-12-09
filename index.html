@@ -52,7 +52,18 @@ iframe.on{opacity:1}
   <iframe id="app" title="מרכז תפעול" allow="clipboard-write"></iframe>
 </div>
 <script>
-  var EXEC = 'https://script.google.com/macros/s/AKfycbzMVvsGtfj6f6omhGyPEm6W4QeXnsc5nHTv5yHwAvn9mPzHdtlnh7-qXBwpvlU_Vo2jsA/exec';
+  var EXEC_NEW = 'https://script.google.com/macros/s/AKfycbzMVvsGtfj6f6omhGyPEm6W4QeXnsc5nHTv5yHwAvn9mPzHdtlnh7-qXBwpvlU_Vo2jsA/exec';
+  var EXEC_OLD = 'https://script.google.com/macros/s/AKfycbw1EajijTdQeAQ4KWGLxciIxFAHbpDy5kUn_MIarU1jKGOo8LmMGL-JKcEp-hA_sLJ60w/exec';   // גיבוי: הגרסה שלפני 9/12 (@42)
+  try { if (/[?&]old=1/.test(location.search)) localStorage.setItem('opsVer', 'old'); if (/[?&]new=1/.test(location.search)) localStorage.removeItem('opsVer'); } catch (e) {}
+  var EXEC = (function () { try { return localStorage.getItem('opsVer') === 'old' ? EXEC_OLD : EXEC_NEW; } catch (e) { return EXEC_NEW; } })();
+  // זיכרון לפתיחה מיידית: האפליקציה שולחת לכאן את הנתונים, ומקבלת אותם בחזרה בפתיחה הבאה
+  window.addEventListener('message', function (e) {
+    var host = ''; try { host = new URL(e.origin).hostname; } catch (x) {}
+    if (!/(\.|^)googleusercontent\.com$/.test(host)) return;
+    var m = e.data || {};
+    if (m.ops === 'hello') { try { var c = localStorage.getItem('opsCache'); if (c) e.source.postMessage({ ops: 'cache', c: JSON.parse(c) }, e.origin); } catch (x) {} }
+    if (m.ops === 'save' && m.c) { try { localStorage.setItem('opsCache', JSON.stringify(m.c)); } catch (x) {} }
+  });
   var USERS = [['1', 'עומר כהן'], ['2', 'עומר סמוחי'], ['3', 'עמרי שמעוני'], ['4', 'עמרי ון'], ['5', 'נריה ונועם'], ['9', 'עדן']];
   var f = document.getElementById('app');
   function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -64,7 +75,7 @@ iframe.on{opacity:1}
   }
   // 1. קישור אישי (?k=..&u=..) → נשמר בטלפון. 2. בלי קישור → מה ששמור. 3. אין כלום → כניסה חד-פעמית
   var q = location.search;
-  if (/[?&]reset=1/.test(q)) { put('opsQ', ''); q = ''; }
+  if (/[?&]reset=1/.test(q)) { put('opsQ', ''); put('opsCache', ''); q = ''; }
   if (/[?&]k=\d+/.test(q) && /[?&]u=\d+/.test(q)) { put('opsQ', q); start(q); }
   else if (get('opsQ')) start(get('opsQ'));
   else {
