@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>מרכז תפעול</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="מרכז תפעול">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+html,body{margin:0;height:100%;background:#FFF;overflow:hidden}
+#wrap{position:fixed;left:0;right:0;top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);background:#F4F6F8}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .25s}
+iframe.on{opacity:1}
+#splash{position:absolute;inset:0;max-width:480px;margin:0 auto;font-family:Assistant,Arial,sans-serif}
+.hero{height:160px;border-radius:0 0 24px 24px;background:#0B1F2A url(hero.jpg) center 6%/cover;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,31,42,0) 25%,rgba(11,31,42,.88) 78%)}
+.hero b{position:absolute;right:16px;bottom:30px;color:#FFF;font-size:20px;z-index:1}
+.sk{background:linear-gradient(90deg,#E8EDF1 0%,#F4F6F8 50%,#E8EDF1 100%);background-size:200% 100%;animation:shm 1.2s infinite;border-radius:14px}
+@keyframes shm{0%{background-position:200% 0}100%{background-position:-200% 0}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="splash">
+    <div class="hero"><b>מרכז תפעול</b></div>
+    <div class="sk" style="height:82px;margin:-18px 14px 0;border-radius:18px;position:relative"></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 14px 0"><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div></div>
+    <div class="sk" style="height:18px;width:40%;margin:22px 14px 10px"></div>
+    <div class="sk" style="height:170px;margin:0 14px;border-radius:20px"></div>
+  </div>
+  <iframe id="app" title="מרכז תפעול" allow="clipboard-write"></iframe>
+</div>
+<script>
+  var EXEC = 'https://script.google.com/macros/s/AKfycbzMVvsGtfj6f6omhGyPEm6W4QeXnsc5nHTv5yHwAvn9mPzHdtlnh7-qXBwpvlU_Vo2jsA/exec';
+  // הקישור האישי (?k=..&u=..) נשמר, כדי שגם פתיחה בלי פרמטרים תעבוד
+  var q = location.search;
+  try { if (q && q.indexOf('u=') > -1) localStorage.setItem('opsQ', q); else q = localStorage.getItem('opsQ') || q; } catch (e) {}
+  var f = document.getElementById('app');
+  f.onload = function () { setTimeout(function () { f.className = 'on'; }, 700); };
+  f.src = EXEC + q;
+</script>
+</body>
+</html>
