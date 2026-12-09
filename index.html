@@ -42,7 +42,7 @@ iframe.on{opacity:1}
   var q = location.search;
   try { if (q && q.indexOf('u=') > -1) localStorage.setItem('opsQ', q); else q = localStorage.getItem('opsQ') || q; } catch (e) {}
   var f = document.getElementById('app');
-  f.onload = function () { setTimeout(function () { f.className = 'on'; }, 700); };
+  f.onload = function () { setTimeout(function () { f.className = 'on'; setTimeout(function () { var sp = document.getElementById('splash'); if (sp) sp.style.display = 'none'; }, 300); }, 700); };
   f.src = EXEC + q;
 </script>
 </body>
