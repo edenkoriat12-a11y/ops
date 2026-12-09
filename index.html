@@ -12,12 +12,15 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;background:#FFF;overflow:hidden}
 #wrap{position:fixed;left:0;right:0;top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);background:#F4F6F8}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .25s}
 iframe.on{opacity:1}
 #splash{position:absolute;inset:0;max-width:480px;margin:0 auto;font-family:Assistant,Arial,sans-serif}
+#snap{position:absolute;inset:0;pointer-events:none;transition:opacity .2s}
+#snapTag{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:3;background:rgba(11,31,42,.75);color:#FFF;font:700 12px Assistant,Arial,sans-serif;padding:4px 10px;border-radius:999px;display:none}
 .hero{height:160px;border-radius:0 0 24px 24px;background:#0B1F2A url(hero.jpg) center 6%/cover;position:relative;overflow:hidden}
 .hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,31,42,0) 25%,rgba(11,31,42,.88) 78%)}
 .hero b{position:absolute;right:16px;bottom:30px;color:#FFF;font-size:20px;z-index:1}
@@ -62,20 +65,38 @@ iframe.on{opacity:1}
     if (!/(\.|^)googleusercontent\.com$/.test(host)) return;
     var m = e.data || {};
     if (m.ops === 'hello') { try { var c = localStorage.getItem('opsCache'); if (c) e.source.postMessage({ ops: 'cache', c: JSON.parse(c) }, e.origin); } catch (x) {} }
+    if (m.ops === 'ready' && window.opsShow) window.opsShow();
+    if (m.ops === 'snap' && m.s) { try { localStorage.setItem('opsSnap', JSON.stringify(m.s)); } catch (x) {} }
     if (m.ops === 'save' && m.c) { try { localStorage.setItem('opsCache', JSON.stringify(m.c)); } catch (x) {} }
   });
   var USERS = [['1', 'עומר כהן'], ['2', 'עומר סמוחי'], ['3', 'עמרי שמעוני'], ['4', 'עמרי ון'], ['5', 'נריה ונועם'], ['9', 'עדן']];
   var f = document.getElementById('app');
   function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  // תמונת מצב של המסך הראשי מהפעם הקודמת — מוצגת מיד, עד שהאפליקציה מוכנה
+  function showSnap() {
+    try {
+      var sn = JSON.parse(localStorage.getItem('opsSnap') || 'null'), d = new Date();
+      var iso = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      if (!sn || sn.date !== iso || !sn.html || EXEC !== EXEC_NEW) return;
+      var host = document.createElement('div'); host.id = 'snap'; document.getElementById('wrap').insertBefore(host, document.getElementById('app'));
+      var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+      root.innerHTML = '<style>' + sn.css.replace(/html,body\{/g, ':host{display:block;height:100%;').replace(/(^|[}\n])body\{/g, '$1:host{') + '</style><div id="app">' + sn.html + '</div>';
+      var tg = document.createElement('div'); tg.id = 'snapTag'; tg.textContent = 'מתעדכן…'; tg.style.display = 'block'; document.getElementById('wrap').appendChild(tg);
+      document.getElementById('splash').style.display = 'none';
+    } catch (x) {}
+  }
   function start(q) {
     document.getElementById('login').style.display = 'none';
-    f.onload = function () { setTimeout(function () { f.className = 'on'; setTimeout(function () { var sp = document.getElementById('splash'); if (sp) sp.style.display = 'none'; }, 300); }, 700); };
+    var shown = false, show = function () { if (shown) return; shown = true; f.className = 'on'; setTimeout(function () { ['splash', 'snap', 'snapTag'].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = 'none'; }); }, 260); };
+    window.opsShow = show;
+    f.onload = function () { setTimeout(show, 2500); };   // גיבוי, אם האפליקציה לא אמרה "מוכנה"
+    showSnap();
     f.src = EXEC + q;
   }
   // 1. קישור אישי (?k=..&u=..) → נשמר בטלפון. 2. בלי קישור → מה ששמור. 3. אין כלום → כניסה חד-פעמית
   var q = location.search;
-  if (/[?&]reset=1/.test(q)) { put('opsQ', ''); put('opsCache', ''); q = ''; }
+  if (/[?&]reset=1/.test(q)) { put('opsQ', ''); put('opsCache', ''); put('opsSnap', ''); q = ''; }
   if (/[?&]k=\d+/.test(q) && /[?&]u=\d+/.test(q)) { put('opsQ', q); start(q); }
   else if (get('opsQ')) start(get('opsQ'));
   else {
