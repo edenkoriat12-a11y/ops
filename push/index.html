@@ -62,11 +62,12 @@ document.getElementById('allow').onclick = function () {
     return navigator.serviceWorker.register('sw.js');
   }).then(function () { return navigator.serviceWorker.ready; })
   .then(function (reg) {
-    return fetch(EXEC + '?a=key').then(function (r) { return r.json(); }).then(function (k) {
+    return fetch(EXEC + '?a=key&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (k) {
+      window._vk = k.key;
       return reg.pushManager.getSubscription().then(function (old) { return old ? old.unsubscribe() : null; })
         .then(function () { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(k.key) }); });
     });
-  }).then(function (sub) { return post({ a: 'sub', name: 'עדן', sub: sub.toJSON() }); })
+  }).then(function (sub) { return post({ a: 'sub', name: 'עדן', sub: sub.toJSON(), key: window._vk }); })
   .then(function (r) { if (!r.ok) throw new Error('השרת לא שמר: ' + (r.err || '')); enableSend(); say('✓ מאושר ונרשם. עכשיו שלב 2.', 'ok'); })
   .catch(function (e) { say('שגיאה: ' + (e.message || e), 'bad'); });
 };
