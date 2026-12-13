@@ -35,6 +35,13 @@ iframe.on{opacity:1}
 #go{min-height:52px;border-radius:14px;border:0;background:#0F766E;color:#FFF;font-size:17px;font-weight:800;font-family:inherit}
 #code:placeholder-shown{letter-spacing:0;font-size:17px}
 #err{color:#B91C1C;font-weight:700;font-size:14px;min-height:18px}
+#pushbar{position:absolute;left:12px;right:12px;bottom:96px;z-index:6;max-width:456px;margin:0 auto;background:#0B1F2A;color:#FFF;border-radius:18px;padding:14px;font-family:Assistant,Arial,sans-serif;box-shadow:0 10px 30px rgba(11,31,42,.35);display:none}
+#pushbar .r{display:flex;gap:10px;align-items:center;font-size:15px;font-weight:600;line-height:1.35}
+#pushbar .bb{display:flex;gap:8px;margin-top:12px}
+#pushbar button{min-height:46px;border:0;border-radius:12px;font:800 15px Assistant,Arial,sans-serif}
+#pushyes{flex:1;background:#0F766E;color:#FFF}
+#pushno{background:rgba(255,255,255,.14);color:#C9D4DA;padding:0 14px}
+#pushtoast{position:absolute;left:50%;transform:translateX(-50%);bottom:110px;z-index:7;background:#166534;color:#FFF;font:700 14px Assistant,Arial,sans-serif;padding:10px 16px;border-radius:999px;display:none}
 @keyframes shm{0%{background-position:200% 0}100%{background-position:-200% 0}}
 </style>
 </head>
@@ -53,12 +60,16 @@ iframe.on{opacity:1}
     <span id="err"></span><button id="go">כניסה</button>
     <span style="font-size:13px;color:#8A99A4">צריך לעשות את זה רק פעם אחת בטלפון הזה.</span></div></div>
   <iframe id="app" title="מרכז תפעול" allow="clipboard-write"></iframe>
+  <div id="pushbar"><div class="r"><span style="font-size:24px">🔔</span><span>לקבל תזכורות והודעות מעדן גם כשהאפליקציה סגורה</span></div>
+    <div class="bb"><button id="pushyes">הפעל התראות</button><button id="pushno">לא עכשיו</button></div></div>
+  <div id="pushtoast">✓ ההתראות הופעלו</div>
 </div>
 <script>
   var EXEC_NEW = 'https://script.google.com/macros/s/AKfycbzMVvsGtfj6f6omhGyPEm6W4QeXnsc5nHTv5yHwAvn9mPzHdtlnh7-qXBwpvlU_Vo2jsA/exec';
   var EXEC_OLD = 'https://script.google.com/macros/s/AKfycbw1EajijTdQeAQ4KWGLxciIxFAHbpDy5kUn_MIarU1jKGOo8LmMGL-JKcEp-hA_sLJ60w/exec';   // גיבוי: הגרסה שלפני 9/12 (@42)
   try { if (/[?&]old=1/.test(location.search)) localStorage.setItem('opsVer', 'old'); if (/[?&]new=1/.test(location.search)) localStorage.removeItem('opsVer'); } catch (e) {}
-  var EXEC = (function () { try { return localStorage.getItem('opsVer') === 'old' ? EXEC_OLD : EXEC_NEW; } catch (e) { return EXEC_NEW; } })();
+  var EXEC_BETA = 'https://script.google.com/macros/s/AKfycbwYUMRwJgi4eSJjiCGTPyxPEa7XS9Muh8tadII7k2DgARWnyBdbV5crNePdXedsBQOdzQ/exec';   // בדיקת התראות, רק לעדן (u=9)
+  var EXEC = (function () { try { if (/[?&]u=9(&|$)/.test(localStorage.getItem('opsQ') || location.search)) return EXEC_BETA; return localStorage.getItem('opsVer') === 'old' ? EXEC_OLD : EXEC_NEW; } catch (e) { return EXEC_NEW; } })();
   // זיכרון לפתיחה מיידית: האפליקציה שולחת לכאן את הנתונים, ומקבלת אותם בחזרה בפתיחה הבאה
   window.addEventListener('message', function (e) {
     var host = ''; try { host = new URL(e.origin).hostname; } catch (x) {}
@@ -68,8 +79,47 @@ iframe.on{opacity:1}
     if (m.ops === 'ready' && window.opsShow) window.opsShow();
     if (m.ops === 'login' && /^\d$/.test(m.u) && /^\d{4}$/.test(m.k)) { put('opsQ', '?k=' + m.k + '&u=' + m.u); put('opsQapp', m.u); }
     if (m.ops === 'snap' && m.s) { try { localStorage.setItem('opsSnap', JSON.stringify(m.s)); } catch (x) {} }
+    if (m.ops === 'push' && m.key) { PW = e.source; PO = e.origin; PK = m.key; pushCheck(!!m.on); }
+    if (m.ops === 'pushok') { document.getElementById('pushbar').style.display = 'none'; var t = document.getElementById('pushtoast'); if (pushAsked) { t.style.display = 'block'; setTimeout(function () { t.style.display = 'none'; }, 2500); } }
     if (m.ops === 'save' && m.c) { try { localStorage.setItem('opsCache', JSON.stringify(m.c)); } catch (x) {} }
   });
+  // ── התראות (13/12/2026): רק הדף הזה (לא האפליקציה שבפנים) יכול לבקש אישור מהאייפון ──
+  var PW = null, PO = '', PK = '', pushAsked = false;
+  function pushOk() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  function toApp(m) { if (PW) try { PW.postMessage(m, PO); } catch (e) {} }
+  function unb64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), u = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); return u; }
+  function keyMatch(sub) {
+    try { var a = new Uint8Array(sub.options.applicationServerKey), b = unb64(PK); if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; } catch (e) { return false; }
+  }
+  function pushSubscribe() {
+    return navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (old) {
+        if (old && keyMatch(old)) return old;
+        return (old ? old.unsubscribe() : Promise.resolve()).then(function () { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(PK) }); });
+      });
+    }).then(function (sub) { toApp({ ops: 'pushsub', sub: JSON.parse(JSON.stringify(sub)) }); });
+  }
+  function pushCheck(on) {
+    if (!pushOk()) { toApp({ ops: 'pushst', st: 'unsupported' }); return; }
+    var p = Notification.permission;
+    if (p === 'denied') { toApp({ ops: 'pushst', st: 'denied' }); return; }
+    if (p === 'granted') {
+      navigator.serviceWorker.getRegistration().then(function (reg) { return reg ? reg.pushManager.getSubscription() : null; })
+        .then(function (sub) { if (!on || !sub || !keyMatch(sub)) return pushSubscribe(); }).catch(function () {});
+      return;
+    }
+    if (+get('opsPushLater') > Date.now()) return;
+    document.getElementById('pushbar').style.display = 'block';
+  }
+  document.getElementById('pushyes').onclick = function () {
+    pushAsked = true;
+    document.getElementById('pushbar').style.display = 'none';
+    Notification.requestPermission().then(function (p) {
+      if (p === 'granted') return pushSubscribe();
+      if (p === 'denied') toApp({ ops: 'pushst', st: 'denied' });
+    }).catch(function () {});
+  };
+  document.getElementById('pushno').onclick = function () { put('opsPushLater', String(Date.now() + 24 * 3600 * 1000)); document.getElementById('pushbar').style.display = 'none'; };
   var USERS = [['1', 'עומר כהן'], ['2', 'עומר סמוחי'], ['3', 'עמרי שמעוני'], ['4', 'עמרי ון'], ['5', 'נריה ונועם'], ['9', 'עדן']];
   var f = document.getElementById('app');
   function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
