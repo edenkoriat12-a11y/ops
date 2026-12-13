@@ -68,8 +68,7 @@ iframe.on{opacity:1}
   var EXEC_NEW = 'https://script.google.com/macros/s/AKfycbzMVvsGtfj6f6omhGyPEm6W4QeXnsc5nHTv5yHwAvn9mPzHdtlnh7-qXBwpvlU_Vo2jsA/exec';
   var EXEC_OLD = 'https://script.google.com/macros/s/AKfycbw1EajijTdQeAQ4KWGLxciIxFAHbpDy5kUn_MIarU1jKGOo8LmMGL-JKcEp-hA_sLJ60w/exec';   // גיבוי: הגרסה שלפני 9/12 (@42)
   try { if (/[?&]old=1/.test(location.search)) localStorage.setItem('opsVer', 'old'); if (/[?&]new=1/.test(location.search)) localStorage.removeItem('opsVer'); } catch (e) {}
-  var EXEC_BETA = 'https://script.google.com/macros/s/AKfycbwYUMRwJgi4eSJjiCGTPyxPEa7XS9Muh8tadII7k2DgARWnyBdbV5crNePdXedsBQOdzQ/exec';   // בדיקת התראות, רק לעדן (u=9)
-  var EXEC = (function () { try { if (/[?&]u=9(&|$)/.test(localStorage.getItem('opsQ') || location.search)) return EXEC_BETA; return localStorage.getItem('opsVer') === 'old' ? EXEC_OLD : EXEC_NEW; } catch (e) { return EXEC_NEW; } })();
+  var EXEC = (function () { try { return localStorage.getItem('opsVer') === 'old' ? EXEC_OLD : EXEC_NEW; } catch (e) { return EXEC_NEW; } })();
   // זיכרון לפתיחה מיידית: האפליקציה שולחת לכאן את הנתונים, ומקבלת אותם בחזרה בפתיחה הבאה
   window.addEventListener('message', function (e) {
     var host = ''; try { host = new URL(e.origin).hostname; } catch (x) {}
