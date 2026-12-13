@@ -100,7 +100,8 @@ iframe.on{opacity:1}
     }).then(function (sub) { toApp({ ops: 'pushsub', sub: JSON.parse(JSON.stringify(sub)) }); report('on'); })
       .catch(function (e) { report('off'); toApp({ ops: 'pusherr', msg: String(e && e.message || e).slice(0, 200) }); });
   }
-  function report(st) { toApp({ ops: 'pushperm', st: st }); }
+  function devId() { var d = get('opsDev'); if (!/^d[a-z0-9]{6,}$/.test(d)) { d = 'd' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); put('opsDev', d); } return d; }
+  function report(st) { toApp({ ops: 'pushperm', st: st, dev: devId() }); }
   // מהאפליקציה: "הפעל" בשורה במסך הבית
   function pushAsk() {
     if (!pushOk()) { report('unsupported'); return; }
