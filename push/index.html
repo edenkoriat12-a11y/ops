@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>בדיקת התראות</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="בדיקת התראות">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+body{margin:0;font-family:-apple-system,Assistant,Arial,sans-serif;background:#F4F6F8;color:#0B1F2A}
+.top{background:#0B1F2A;color:#FFF;padding:calc(env(safe-area-inset-top) + 22px) 18px 26px;border-radius:0 0 22px 22px}
+.top b{font-size:22px}.top div{opacity:.75;margin-top:4px;font-size:14px}
+.card{background:#FFF;margin:14px;border-radius:18px;padding:16px;box-shadow:0 4px 14px rgba(11,31,42,.08)}
+.step{font-weight:800;font-size:16px;margin-bottom:8px}
+button{width:100%;min-height:52px;border:0;border-radius:14px;font:800 17px inherit;font-family:inherit;color:#FFF;background:#0F766E;margin-top:8px}
+button.alt{background:#334155}
+button:disabled{opacity:.45}
+#st{font-size:15px;line-height:1.5;white-space:pre-wrap}
+.ok{color:#047857;font-weight:800}.bad{color:#B91C1C;font-weight:800}
+</style>
+</head>
+<body>
+<div class="top"><b>בדיקת התראות 🔔</b><div>בדיקה בלבד. לא קשור לאפליקציה של הצוות.</div></div>
+
+<div class="card" id="install" style="display:none">
+  <div class="step">קודם: להוסיף למסך הבית</div>
+  <div>בספארי: כפתור השיתוף ⬆️ ← "הוסף למסך הבית". אחר כך לפתוח את האייקון "בדיקת התראות" ולא את ספארי.</div>
+</div>
+
+<div class="card" id="main">
+  <div class="step">1. לאשר התראות</div>
+  <button id="allow">אפשר התראות</button>
+  <div class="step" style="margin-top:18px">2. לבדוק</div>
+  <button id="now" class="alt" disabled>שלח לי התראה עכשיו</button>
+  <button id="later" class="alt" disabled>שלח בעוד 20 שניות (לנעול את הטלפון)</button>
+</div>
+
+<div class="card"><div id="st">מוכן.</div></div>
+
+<script>
+var EXEC = 'https://script.google.com/macros/s/AKfycbyXq6GC6hkkNfjryw9n8jGKf4-1Lgt93tsel9WBbdU4lIewq188ZbfZfz4AhtFV4lbj/exec';
+var st = document.getElementById('st');
+function say(t, cls) { st.innerHTML = cls ? '<span class="' + cls + '">' + t + '</span>' : t; }
+function unb64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), u = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); return u; }
+function post(o) { return fetch(EXEC, { method: 'POST', body: JSON.stringify(o) }).then(function (r) { return r.json(); }); }
+
+var standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+var supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+if (!standalone && /iPhone|iPad/.test(navigator.userAgent)) document.getElementById('install').style.display = '';
+if (!supported) say(standalone ? 'הטלפון לא תומך בהתראות. צריך iOS 16.4 ומעלה (הגדרות ← כללי ← אודות).' : 'כדי לבדוק צריך קודם להוסיף למסך הבית ולפתוח משם.', 'bad');
+
+function enableSend() { document.getElementById('now').disabled = false; document.getElementById('later').disabled = false; }
+if (supported && Notification.permission === 'granted') enableSend();
+
+document.getElementById('allow').onclick = function () {
+  if (!supported) return;
+  say('מבקש אישור…');
+  Notification.requestPermission().then(function (p) {
+    if (p !== 'granted') throw new Error('לא אושרו התראות. אפשר לשנות בהגדרות ← התראות ← בדיקת התראות.');
+    return navigator.serviceWorker.register('sw.js');
+  }).then(function () { return navigator.serviceWorker.ready; })
+  .then(function (reg) {
+    return fetch(EXEC + '?a=key').then(function (r) { return r.json(); }).then(function (k) {
+      return reg.pushManager.getSubscription().then(function (old) { return old ? old.unsubscribe() : null; })
+        .then(function () { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(k.key) }); });
+    });
+  }).then(function (sub) { return post({ a: 'sub', name: 'עדן', sub: sub.toJSON() }); })
+  .then(function (r) { if (!r.ok) throw new Error('השרת לא שמר: ' + (r.err || '')); enableSend(); say('✓ מאושר ונרשם. עכשיו שלב 2.', 'ok'); })
+  .catch(function (e) { say('שגיאה: ' + (e.message || e), 'bad'); });
+};
+function test(delay) {
+  say(delay ? 'שולח בעוד ' + delay + ' שניות… אפשר לנעול את הטלפון עכשיו.' : 'שולח…');
+  post({ a: 'test', name: 'עדן', delay: delay, body: delay ? 'התראה שהגיעה כשהטלפון נעול ✅' : 'זו התראת בדיקה ✅' })
+    .then(function (r) { say(r.ok ? '✓ נשלח (קוד ' + r.code + ', הצפנה ' + r.cryptoMs + 'ms). ההתראה אמורה להופיע.' : 'לא נשלח: ' + JSON.stringify(r), r.ok ? 'ok' : 'bad'); })
+    .catch(function (e) { say('שגיאה: ' + (e.message || e), 'bad'); });
+}
+document.getElementById('now').onclick = function () { test(0); };
+document.getElementById('later').onclick = function () { test(20); };
+</script>
+</body>
+</html>

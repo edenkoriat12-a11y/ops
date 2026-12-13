@@ -1,0 +1,12 @@
+{
+  "name": "בדיקת התראות",
+  "short_name": "בדיקת התראות",
+  "dir": "rtl",
+  "lang": "he",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0B1F2A",
+  "icons": [{ "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }]
+}
