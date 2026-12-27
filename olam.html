@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="האולם שלי">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#FFFFFF">
+<link rel="manifest" href="olam.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -25,6 +26,10 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 #sk div:first-child{height:452px;margin:0;border-radius:0}
 #msg{position:absolute;inset:0;z-index:3;background:#EFF3F6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:30px}
 #msg h1{font-size:25px;margin:0}#msg p{font-size:17px;margin:0;color:#46555F;line-height:1.45}
+#pb{position:absolute;left:12px;right:12px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:6;max-width:456px;margin:0 auto;background:#0B1F2A;color:#FFF;border-radius:22px;padding:16px;box-shadow:0 10px 30px rgba(11,31,42,.4);display:none}
+#pb b{display:block;font-size:18px;font-weight:800}#pb span{display:block;font-size:15.5px;font-weight:600;line-height:1.4;margin-top:3px}#pb div{display:flex;gap:8px;margin-top:13px}
+#pb button{min-height:52px;border:0;border-radius:15px;font:800 17px Assistant,Arial,sans-serif}#py{flex:1;background:#FFF;color:#0B1F2A}#pn{background:rgba(255,255,255,.16);color:#FFF;padding:0 18px}
+#pt{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(26px + env(safe-area-inset-bottom));z-index:7;background:#166534;color:#FFF;font-weight:700;font-size:15.5px;padding:11px 20px;border-radius:99px;display:none;white-space:nowrap}
 @keyframes s{0%{background-position:200% 0}100%{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){#sk div{animation:none}#app{transition:none}}
 </style>
@@ -34,6 +39,8 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   <div id="sk"><div></div><div style="height:76px"></div><div style="height:150px"></div></div>
   <iframe id="app" title="האולם שלי" allow="clipboard-write"></iframe>
   <div id="msg"><h1>צריך קישור אישי</h1><p>הקישור נשלח מעדן. פותחים אותו פעם אחת, והוא נשמר בטלפון.</p></div>
+  <div id="pb" role="dialog" aria-label="התראות"><b>להפעיל התראות?</b><span>הטלפון יבקש אישור. לוחצים ״אפשר״.</span><div><button id="py">להפעיל</button><button id="pn">לא עכשיו</button></div></div>
+  <div id="pt" role="status">✓ ההתראות הופעלו</div>
 </div>
 <script>
   // מסך האולמות. הדף הזה ציבורי ולכן אין בו שום נתון: רק המסגרת. הנתונים מגיעים מהשרת, רק עם קישור אישי.
@@ -42,14 +49,42 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   function put(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
   function el(i) { return document.getElementById(i); }
   function today() { var d = new Date(); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
-  var key = (/[?&]k=(\d{20})(?:&|$)/.exec(location.search) || [])[1] || get('olamK'), f = el('app'), shown = false;
+  var key = (/[?&]k=(\d{20})(?:&|$)/.exec(location.search) || [])[1] || get('olamK'), f = el('app'), shown = false, DAY = 864e5;
+  if (key && !/[?&]k=/.test(location.search)) try { history.replaceState(null, '', location.pathname + '?k=' + key); } catch (e) {}   // כדי שהאייקון שמוסיפים למסך הבית יכיר את הקישור
+  // הנתונים מהפעם הקודמת, עד 3 ימים, רק בטלפון של הנציג. הקישור בוטל? הכול נמחק
+  function data() { var s = null; try { s = JSON.parse(get('olamData') || 'null'); } catch (e) {} return s && s.k === key.slice(-6) && s.j && Date.now() - s.at < 3 * DAY ? s : null; }
+  function wipe() { ['olamSnap', 'olamData', 'olamSeen', 'olamSub', 'olamK'].forEach(function (k) { put(k, ''); }); if (pushOk()) navigator.serviceWorker.getRegistration().then(function (g) { return g && !get('opsQ') ? g.pushManager.getSubscription() : null; }).then(function (s) { if (s) s.unsubscribe(); }).catch(function () {}); }
   function show() { if (shown) return; shown = true; f.className = 'on'; setTimeout(function () { el('sk').style.display = 'none'; var s = el('snap'); if (s) s.remove(); }, 260); }
   window.addEventListener('message', function (e) {
     var h = ''; try { h = new URL(e.origin).hostname; } catch (x) {} if (!/(\.|^)googleusercontent\.com$/.test(h)) return; var m = e.data || {};
     if (m.olam === 'ready') show();
-    if (m.olam === 'clear') { put('olamSnap', ''); put('olamK', ''); show(); }
+    if (m.olam === 'clear') { wipe(); show(); }
+    if (m.olam === 'hello') { var c = data(), n = {}; try { n = JSON.parse(get('olamSeen') || '{}'); } catch (x) {} e.source.postMessage({ olam: 'cache', j: c ? c.j : '', at: c ? c.at : 0, s: n }, e.origin); }
+    if (m.olam === 'data' && m.j) put('olamData', JSON.stringify({ k: key.slice(-6), at: m.at || Date.now(), j: m.j }));
+    if (m.olam === 'seen') put('olamSeen', JSON.stringify(m.s || {}));
+    if (m.olam === 'push' && m.key) { PW = e.source; PO = e.origin; PK = m.key; pushCheck(!!m.on); }
+    if (m.olam === 'pushask' && PW) { if (pushOk() && Notification.permission === 'default') el('pb').style.display = 'block'; else pushCheck(false); }
+    if (m.olam === 'pushok') { put('olamSub', SUB); if (asked) { asked = false; el('pt').style.display = 'block'; setTimeout(function () { el('pt').style.display = 'none'; }, 2800); } }
     if (m.olam === 'snap' && m.h) put('olamSnap', JSON.stringify({ k: key.slice(-6), d: m.d, h: m.h, c: m.c }));
   });
+  // ── התראות: רק הדף הזה יכול לבקש אישור מהטלפון ──
+  var PW = null, PO = '', PK = '', SUB = '', asked = false;
+  function pushOk() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  function say(st) { if (PW) try { PW.postMessage({ olam: 'pushst', st: st }, PO); } catch (e) {} }
+  function unb64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), u = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); return u; }
+  function same(sub) { try { var a = new Uint8Array(sub.options.applicationServerKey), b = unb64(PK); if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; } catch (e) { return false; } }
+  function noPush() {
+    var u = navigator.userAgent, ios = /iP(hone|ad|od)/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1), v = /OS (\d+)_(\d+)/.exec(u); if (!ios) return 'no'; if (v && (+v[1] < 16 || (+v[1] === 16 && +v[2] < 4))) return 'old';
+    return navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ? 'again' : 'install';
+  }
+  function pushSub(on) {   // רושם רק אם השרת עוד לא מכיר את הטלפון הזה
+    return navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (g) {
+      return g.pushManager.getSubscription().then(function (o) { if (o && same(o)) return o; return (o ? o.unsubscribe() : Promise.resolve()).then(function () { return g.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(PK) }); }); });
+    }).then(function (s) { SUB = key.slice(-6) + s.endpoint; if (on && get('olamSub') === SUB) { say('on'); return; } PW.postMessage({ olam: 'pushsub', sub: JSON.parse(JSON.stringify(s)) }, PO); }).catch(function () { say('ask'); });
+  }
+  function pushCheck(on) { if (!pushOk()) { say(noPush()); return; } var p = Notification.permission; if (p === 'granted') pushSub(on); else say(p === 'denied' ? 'denied' : 'ask'); }
+  el('py').onclick = function () { el('pb').style.display = 'none'; asked = true; Notification.requestPermission().then(function (p) { if (p === 'granted') return pushSub(false); asked = false; say(p === 'denied' ? 'denied' : 'ask'); }).catch(function () { asked = false; }); };
+  el('pn').onclick = function () { el('pb').style.display = 'none'; };
   // מה שראו בפעם הקודמת היום מוצג מיד, בזמן שהנתונים מתעדכנים. מסגרת נעולה, בלי סקריפטים
   function snap() {
     var s = null; try { s = JSON.parse(get('olamSnap') || 'null'); } catch (e) {} if (!s || s.d !== today() || s.k !== key.slice(-6)) return;
@@ -58,7 +93,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
     el('wrap').insertBefore(i, f);
   }
   if (!key) { el('sk').style.display = 'none'; el('msg').style.display = 'flex'; }
-  else { put('olamK', key); snap(); f.onload = function () { setTimeout(show, 3000); }; f.src = EXEC + '?u=7&k=' + key; }
+  else { put('olamK', key); snap(); f.onload = function () { setTimeout(show, 3000); }; f.src = EXEC + '?u=7&k=' + key + (data() ? '&c=1' : ''); }
 </script>
 </body>
 </html>
